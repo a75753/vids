@@ -1,0 +1,71 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+out/
+
+# Render outputs (keep preview and initial still)
+code/out/*.mp4
+code/out/*.jpg
+code/out/*.png
+!code/out/preview_lite.mp4
+!code/out/preview_full.mp4
+!code/out/still.png
+!code/out/still_full.png
+
+# Render frames (JPEG sequences)
+code/frames/
+*.jpeg
+*.jpg
+*.png
+!code/out/still*.png
+
+# Audio mixes
+code/mix.wav
+code/voice.wav
+code/words.json
+code/phrases.tsv
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Google Colab / temp
+/tmp/
+*.colab.ipynb
+
+# Test coverage
+coverage/
+
+# TypeScript cache
+*.tsbuildinfo

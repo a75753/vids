@@ -1,0 +1,114 @@
+name: Render Animated Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: 'Video ID (folder name under src/videos/)'
+        required: true
+        default: '01_example'
+      look:
+        description: 'Light tier'
+        required: true
+        default: 'lite'
+        type: choice
+        options:
+          - lite
+          - full
+      workers:
+        description: 'Number of render workers'
+        required: false
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render ${{ github.event.inputs.video_id }} (${{ github.event.inputs.look }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VIDEO: ${{ github.event.inputs.video_id }}
+      REMOTION_LOOK: ${{ github.event.inputs.look }}
+      WORKERS: ${{ github.event.inputs.workers }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: code/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./code
+        run: npm ci
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pillow numpy scipy tqdm
+
+      - name: Install Chrome for Remotion
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Run gates (checks)
+        working-directory: ./code
+        run: npm run gates
+
+      - name: Render frames (JPEG sequence)
+        working-directory: ./code
+        run: |
+          python src/engine/tools/render_frames.py \
+            --video ${{ env.VIDEO }} \
+            --workers ${{ env.WORKERS }} \
+            --output-dir ../frames/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}
+
+      - name: Generate SFX track
+        working-directory: ./code
+        run: |
+          npx tsx --tsconfig src/videos/${{ env.VIDEO }}/tsconfig.json src/engine/tools/sfx_dump.ts
+          python src/engine/tools/mix_sfx.py
+
+      - name: Assemble final MP4
+        working-directory: ./code
+        run: |
+          python src/engine/tools/assemble.py \
+            --frames ../frames/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }} \
+            --audio mix.wav \
+            --output ../out/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}.mp4
+
+      - name: Final quality check
+        working-directory: ./code
+        run: |
+          python src/engine/tools/final_check.py ../out/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}.mp4
+
+      - name: Upload render artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}
+          path: out/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}.mp4
+          retention-days: 30
+
+      - name: Create release (optional)
+        if: github.event.inputs.video_id != '01_example'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ env.VIDEO }}-${{ github.run_number }}
+          name: ${{ env.VIDEO }} render #${{ github.run_number }}
+          files: out/${{ env.VIDEO }}_${{ env.REMOTION_LOOK }}.mp4
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
