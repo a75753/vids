@@ -1,0 +1,9 @@
+{
+ "lang": "en",
+ "model": "medium",
+ "low_conf": [],
+ "script_fixes": [
+  "  fixed  '1896,' -> 'eighteen ninety-six' @ 15.58s",
+  "  fixed  'upside -down' -> 'upside-down' @ 47.80s"
+ ]
+}
